@@ -64,6 +64,8 @@ expect = {
     "هامش السنة 1":     M.pc(M.YEARS[0][1].margin),
     "هامش السنة 2":     M.pc(M.YEARS[1][1].margin),
     "هامش السنة 3":     M.pc(M.YEARS[2][1].margin),
+    "رأس مال المرحلة":  f"{M.PHASE1_CAPEX:,}",
+    "الاسترداد":        f"الشهر {M.PAYBACK}",
 }
 
 print("=== ١. مطابقة الأرقام مع النموذج ===")
@@ -74,11 +76,22 @@ for label, val in expect.items():
 
 # ------------------------------------------------------------------ 2. أرقام ملغاة
 STALE = ["1,703", "1,907", "1,449,000", "567,000", "3.85", "6.30",
-         "1.72", "3.67", "20 ساعة شهريًا", "20–25 ساعة"]
+         "1.72", "3.67", "20 ساعة شهريًا", "20–25 ساعة", "1.2 م$"]
 print("\n=== ٢. أرقام ملغاة يجب ألا تظهر ===")
 for s in STALE:
     present = s in TXT
     print(f"  {'✗' if present else '✓'} {s}")
+    fail += present
+
+# ------------------------------------------------------------------ 2ب. تسريب قوالب
+LEAKS = ["MODEL.", "{", "}", "None", "nan"]
+PDFTXT = ""
+if os.path.exists(PDF):
+    PDFTXT = "".join(_p.get_text() for _p in pymupdf.open(PDF))
+print("\n=== ٢ب. تسريب نصوص القوالب في الـPDF ===")
+for s_ in LEAKS:
+    present = s_ in PDFTXT
+    print(f"  {'✗' if present else '✓'} {s_!r}")
     fail += present
 
 # ------------------------------------------------------------------ 3. الأقسام
@@ -91,6 +104,21 @@ tables = [b for b in blocks if b["kind"] == "table"]
 ragged = [t for t in tables if any(len(r) != len(t["headers"]) for r in t["rows"])]
 print(f"  الجداول: {len(tables)} · غير متوازنة: {len(ragged)} {'✓' if not ragged else '✗'}")
 fail += len(ragged)
+
+# ------------------------------------------------------------------ 3ب. التدفق النقدي
+print("\n=== ٣ب. الاسترداد والتدفق النقدي ===")
+rows = M.monthly_cash_series()
+yr1 = sum(r[3] for r in rows[:12])
+y2 = sum(r[3] for r in rows[12:24])
+print(f"  {'✓' if abs(yr1 - 437_322) < 1 else '✗'} EBITDA السنة الأولى بسценаريو الإقلاع {yr1:,.0f}")
+print(f"  {'✓' if abs(y2 - M.YEARS[1][1].ebitda) < 1 else '✗'} السنة الثانية تساوي النموذج {y2:,.0f}")
+print(f"  {'✓' if M.PAYBACK == 18 else '✗'} شهر الاسترداد {M.PAYBACK}")
+pk = next(r for r in rows if r[4] >= 0)
+print(f"  {'✓' if pk[4] >= 0 else '✗'} التدفق التراكمي عند الاسترداد {pk[4]:,.0f}$ (الشهر {pk[0]})")
+tot_cap = sum(M.PHASE1_CAPEX_ITEMS.values())
+print(f"  {'✓' if tot_cap == M.PHASE1_CAPEX else '✗'} مجموع بنود رأس المال = {tot_cap:,}$")
+fail += (abs(yr1 - 437_322) >= 1) + (abs(y2 - M.YEARS[1][1].ebitda) >= 1) \
+        + (M.PAYBACK != 18) + (pk[4] < 0) + (tot_cap != M.PHASE1_CAPEX)
 
 # ------------------------------------------------------------------ 4. الملفات
 print("\n=== ٤. ملفات المخرجات ===")

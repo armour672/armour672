@@ -37,6 +37,21 @@ UAV_CONTRIBUTION = UAV_REVENUE - UAV_COST
 PRICE_HOUR = 3_400
 MIN_CONTRACT_HOURS = 30     # الحد الأدنى التعاقدي الشهري
 
+# ---- رأس مال المرحلة الأولى (ما يُصرف قبل أول دولار إيراد)
+PHASE1_CAPEX_ITEMS = {
+    "إيجار الأصل — سنة مقدّمة":                  252_000,
+    "التأمين — سنة مقدّمة":                      216_000,
+    "وديعة الطاقم (50% من التكلفة السنوية)":     150_000,
+    "وديعة الإدارة والتشغيل الأرضي (50%)":        90_000,
+    "برنامج المسيّرات — تأسيس":                  120_000,
+    "تأسيس الشركة والتراخيص الأولية":            250_000,
+}
+PHASE1_CAPEX = sum(PHASE1_CAPEX_ITEMS.values())   # 1,078,000
+
+# ---- سيناريو الإقلاع: أول ثلاثة أشهر على 60% من الساعات المخططة
+RAMP_MONTHS = 3
+RAMP_LOAD = 0.60
+
 
 # ---------------------------------------------------------------- المحرّك
 def fixed_total(fixed=None):
@@ -101,23 +116,68 @@ YEARS = [
 ]
 
 
+# ---------------------------------------------------------------- الاسترداد
+def monthly_cash_series(horizon_months=48):
+    """
+    تدفق نقدي شهري مبني على مسار السنوات الثلاث، مع سيناريو إقلاع
+    (أول ثلاثة أشهر على 60% من الساعات المخططة).
+    يعيد قائمة (رقم الشهر، الإيراد، التكلفة، EBITDA الشهري، التراكمي).
+    """
+    rows, cum = [], -PHASE1_CAPEX
+    m = 0
+    for yi, (_name, u) in enumerate(YEARS):
+        for j in range(12):
+            m += 1
+            if m > horizon_months:
+                return rows
+            frac = RAMP_LOAD if (yi == 0 and j < RAMP_MONTHS) else 1.0
+            h = u.hours_year / 12 * frac
+            rev = h * u.price + u.uav_revenue / 12
+            cost = u.f / 12 + u.vph * h + u.uav_cost / 12
+            ebitda = rev - cost
+            cum += ebitda
+            rows.append((m, rev, cost, ebitda, cum))
+    return rows
+
+
+def payback_month():
+    """أول شهر يصبح فيه التدفق النقدي التراكمي صفرًا أو موجبًا."""
+    for m, _r, _c, _e, cum in monthly_cash_series():
+        if cum >= 0:
+            return m
+    return None
+
+
+PAYBACK = payback_month()
+
 # ---------------------------------------------------------------- تنسيق
+LRM = "\u200e"          # علامة يسار-إلى-يمين: تُبقي إشارة السالب ملتصقة بالرقم
+
+
 def _neg(x):
     return x < 0
 
 
 def d0(x):
-    return f"{abs(x):,.0f}" if not _neg(x) else f"−{abs(x):,.0f}"
+    """رقم صحيح بفواصل الآلاف، والإشارة السالبة في مكانها الصحيح داخل نص عربي."""
+    return f"{LRM}−{abs(x):,.0f}" if _neg(x) else f"{abs(x):,.0f}"
 
 
 def m2(x):
-    v = f"{abs(x)/1_000_000:.2f} م$"
-    return v if not _neg(x) else f"−{v}"
+    """مبلغ بالمليون دولار."""
+    v = f"{LRM}−{abs(x)/1_000_000:.2f} م$" if _neg(x) else f"{abs(x)/1_000_000:.2f} م$"
+    return v
 
 
 def pc(x):
-    v = f"{abs(x)*100:.0f}%"
-    return v if not _neg(x) else f"−{v}"
+    """نسبة مئوية."""
+    v = f"{LRM}−{abs(x)*100:.0f}%" if _neg(x) else f"{abs(x)*100:.0f}%"
+    return v
+
+
+def mn(x, dec=1):
+    """مبلغ بالمليون دولار بخانة عشرية واحدة — للعناوين والمؤشرات."""
+    return f"{abs(x)/1_000_000:.{dec}f}"
 
 
 if __name__ == "__main__":
@@ -159,3 +219,16 @@ if __name__ == "__main__":
     for p in (3000, 3200, 3400, 3600, 3800):
         u = Unit(HOURS_YEAR, price=p)
         print(f"  {p} $/ساعة  هامش {pc(u.margin):>4}  EBITDA {d0(u.ebitda):>10}")
+
+
+    print(f"\n=== رأس مال المرحلة الأولى ===")
+    for k, v in PHASE1_CAPEX_ITEMS.items():
+        print(f"  {k:44} {v:>10,} $")
+    print(f"  {'الإجمالي':44} {PHASE1_CAPEX:>10,} $")
+
+    print(f"\n=== الاسترداد (مع سيناريو إقلاع {int(RAMP_LOAD*100)}% لأول {RAMP_MONTHS} أشهر) ===")
+    for m, rev, cost, e, cum in monthly_cash_series():
+        if m in (1, 3, 6, 9, 12, 15, 18, 21, 24, 36):
+            print(f"  الشهر {m:2}: إيراد {rev:>10,.0f} | تكلفة {cost:>10,.0f} | "
+                  f"EBITDA {e:>9,.0f} | تراكمي {cum:>12,.0f}")
+    print(f"  استرداد رأس المال: الشهر {PAYBACK}")

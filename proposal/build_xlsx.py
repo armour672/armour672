@@ -139,13 +139,13 @@ for name, val, unit, nt in rows_in:
     ws.row_dimensions[r].height = 18
     r += 1
 
-HOURS_M = "$الافتراضات.$C$6"
-PRICE   = "$الافتراضات.$C$7"
-UAV_REV = "$الافتراضات.$C$8"
-UAV_COST = "$الافتراضات.$C$9"
-MIN_H   = "$الافتراضات.$C$10"
-RISK    = "$الافتراضات.$C$11"
-DAYS    = "$الافتراضات.$C$12"
+HOURS_M = "'الافتراضات'!$C$6"
+PRICE   = "'الافتراضات'!$C$7"
+UAV_REV = "'الافتراضات'!$C$8"
+UAV_COST = "'الافتراضات'!$C$9"
+MIN_H   = "'الافتراضات'!$C$10"
+RISK    = "'الافتراضات'!$C$11"
+DAYS    = "'الافتراضات'!$C$12"
 
 # --- التكاليف الثابتة
 r += 1
@@ -171,7 +171,7 @@ for name, val, unit, nt in fixed_rows:
 FIXED_END = r - 1
 label(ws, f"B{r}", "إجمالي التكاليف الثابتة", bold=True)
 calc(ws, f"C{r}", f"=SUM(C{FIXED_START}:C{FIXED_END})", "#,##0", bold=True)
-FIXED_TOTAL = f"$الافتراضات.$C${r}"
+FIXED_TOTAL = f"'الافتراضات'!$C${r}"
 r += 2
 
 # --- التكاليف المتغيرة
@@ -196,7 +196,43 @@ for name, val, unit, nt in var_rows:
 VAR_END = r - 1
 label(ws, f"B{r}", "إجمالي التكلفة المتغيرة / ساعة", bold=True)
 calc(ws, f"C{r}", f"=SUM(C{VAR_START}:C{VAR_END})", "#,##0", bold=True)
-VAR_H = f"$الافتراضات.$C${r}"
+VAR_H = f"'الافتراضات'!$C${r}"
+
+# --- رأس مال المرحلة الأولى (بنود الإدخال)
+r += 2
+label(ws, f"B{r}", "رأس المال المطلوب قبل أول دولار إيراد", bold=True, color=GREEN, size=11)
+ws[f"B{r}"].fill = PatternFill("solid", fgColor=GREEN_SOFT)
+ws.merge_cells(f"B{r}:E{r}")
+r += 1
+head(ws, r, ["B", "C", "D", "E"], ["البند", "$ / مرة واحدة", "الوحدة", "ملاحظة"])
+CAPEX_START = r + 1
+_cap_rows = [
+    ("إيجار الأصل — سنة مقدّمة", 252_000, "$", "يُدفع قبل التسليم"),
+    ("التأمين — سنة مقدّمة", 216_000, "$", "بدن + مسؤولية + حرب"),
+    ("وديعة الطاقم (50%)", 150_000, "$", "قابلة للاسترداد جزئيًا"),
+    ("وديعة الإدارة والتشغيل الأرضي (50%)", 90_000, "$", "قابلة للاسترداد"),
+    ("برنامج المسيّرات — تأسيس", 120_000, "$", "وحدتان + مشغّلان + ترخيص"),
+    ("تأسيس الشركة والتراخيص الأولية", 250_000, "$", "AOC وPart 145 والتصاريح"),
+]
+r += 1
+for name, val, unit, nt in _cap_rows:
+    label(ws, f"B{r}", name)
+    inp(ws, f"C{r}", val, "#,##0")
+    label(ws, f"D{r}", unit, color=GREY, size=9)
+    note(ws, f"E{r}", nt)
+    r += 1
+CAPEX_END = r - 1
+label(ws, f"B{r}", "إجمالي رأس مال المرحلة الأولى", bold=True)
+calc(ws, f"C{r}", f"=SUM(C{CAPEX_START}:C{CAPEX_END})", "#,##0", bold=True)
+CAPEX_TOTAL = f"'الافتراضات'!$C${r}"
+r += 1
+label(ws, f"B{r}", "شهور الإقلاع (ساعات أقل)", color=GREY, size=9)
+inp(ws, f"C{r}", 3, "#,##0")
+RAMP_M = f"'الافتراضات'!$C${r}"
+r += 1
+label(ws, f"B{r}", "نسبة الحمل خلال الإقلاع", color=GREY, size=9)
+inp(ws, f"C{r}", 0.6, "0%")
+RAMP_L = f"'الافتراضات'!$C${r}"
 
 ws.freeze_panes = "B6"
 
@@ -399,55 +435,222 @@ ws3.conditional_formatting.add(
                fill=PatternFill("solid", fgColor="CFE9D5")))
 
 # =====================================================================
-# 4) مسار ثلاث سنوات
+# 4) مسار ثلاث سنوات — مبني على نفس المحرّك، وكل خلية معادلة
 # =====================================================================
 ws4 = sheet("ثلاث سنوات")
-widths(ws4, {"A": 3, "B": 40, "C": 16, "D": 16, "E": 16})
+widths(ws4, {"A": 3, "B": 40, "C": 17, "D": 17, "E": 17, "F": 22})
 
-title(ws4, "B2", "مسار الربحية — ثلاث سنوات (تقديري)")
-ws4.merge_cells("B2:E2")
+title(ws4, "B2", "مسار ثلاث سنوات — الإيراد والتكلفة والهامش، سنة بسنة")
+ws4.merge_cells("B2:F2")
 ws4.row_dimensions[2].height = 26
 
-r = 4
-head(ws4, r, ["B", "C", "D", "E"], ["البند", "السنة 1", "السنة 2", "السنة 3"])
-Y_START = r + 1
-r += 1
-row_defs = [
-    ("عدد الأصول", [1, 2, 3], "#,##0", None),
-    ("ساعات الطيران", [540, 1080, 1800], "#,##0", None),
-    ("سعر الساعة المعتمد", [3400, 3400, 3400], "#,##0", None),
-    ("إجمالي الإيراد", [2016000, 4028000, 6680000], "#,##0", None),
-    ("إجمالي التكلفة", [1431420, 2700000, 4140000], "#,##0", None),
-    ("الهامش التشغيلي", [584580, 1328000, 2540000], "#,##0", None),
-    ("نسبة الهامش", None, "0%", "computed"),
-    ("التدفق النقدي التراكمي", None, "#,##0", "computed"),
+note(ws4, "B3", "كل قيمة هنا معادلة من محرّك هذه الورقة، ما عدا الساعات "
+                "والتكاليف الثابتة لكل سنة — فهي قرار أسطول لا معادلة.")
+ws4.row_dimensions[3].height = 16
+
+r = 5
+head(ws4, r, ["B", "C", "D", "E", "F"], ["البند", "السنة 1", "السنة 2", "السنة 3", "ملاحظة"])
+Y0 = r + 1
+
+# صفوف الإدخال (بنية الأسطول لكل سنة) — من model.py
+_in_rows = [
+    ("عدد الأصول", [1, 2, 3], "#,##0", "مروحيات"),
+    ("ساعات الطيران", [u.hours_year for _n, u in M.YEARS], "#,##0", "ساعة/سنة"),
+    ("التكاليف الثابتة", [u.f for _n, u in M.YEARS], "#,##0", "$/سنة"),
+    ("إيراد المسيّرات", [u.uav_revenue for _n, u in M.YEARS], "#,##0", "$/سنة"),
+    ("تكلفة المسيّرات", [u.uav_cost for _n, u in M.YEARS], "#,##0", "$/سنة"),
 ]
-for name, vals, fmt, special in row_defs:
-    label(ws4, f"B{r}", name, bold=name.startswith(("إجمالي", "الهامش")))
-    for col, v in zip(("C", "D", "E"), vals if vals else [0, 0, 0]):
-        if name == "نسبة الهامش":
-            calc(ws4, f"{col}{r}", f"=IFERROR({col}{r-3}/{col}{r-5},0)", fmt, bold=True)
-        elif name == "التدفق النقدي التراكمي":
-            prev = "" if col == "C" else f"{chr(ord(col)-1)}{r}+"
-            calc(ws4, f"{col}{r}", f"={prev}{col}{r-1}", fmt, bold=True)
-        else:
-            calc(ws4, f"{col}{r}", v, fmt, bold=name.startswith("الهامش"))
+
+r = Y0
+inputs = {}
+for name, vals, fmt, unit in _in_rows:
+    label(ws4, f"B{r}", name, bold=(name != "عدد الأصول"))
+    for col, v in zip(("C", "D", "E"), vals):
+        inp(ws4, f"{col}{r}", v, fmt)
+    label(ws4, f"F{r}", unit, color=GREY, size=9)
+    inputs[name] = r
+    r += 1
+
+H_ROW = inputs["ساعات الطيران"]
+F_ROW = inputs["التكاليف الثابتة"]
+UAVR_ROW = inputs["إيراد المسيّرات"]
+UAVC_ROW = inputs["تكلفة المسيّرات"]
+
+# صفوف محسوبة
+calc_rows = [
+    ("سعر الساعة المعتمد", "price"),
+    ("إيراد الطيران", "flight"),
+    ("إيراد المسيّرات", "uav"),
+    ("إجمالي الإيراد", "rev"),
+    ("التكاليف المتغيرة", "var"),
+    ("تكلفة المسيّرات", "uavc"),
+    ("إجمالي التكلفة", "cost"),
+    ("الهامش التشغيلي (EBITDA)", "ebitda"),
+    ("نسبة الهامش", "margin"),
+    ("التدفق النقدي التراكمي", "cum"),
+]
+RROW = {}
+for name, key in calc_rows:
+    RROW[key] = r
+    r += 1
+
+UAV_SHARE = 180_000 / 2_016_000      # نسبة إيراد المسيّرات في السنة الأولى
+for col in ("C", "D", "E"):
+    label(ws4, f"B{RROW['price']}", "سعر الساعة المعتمد")
+    calc(ws4, f"{col}{RROW['price']}", f"={PRICE}", "#,##0")
+    label(ws4, "F" + str(RROW['price']), "$/ساعة", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['flight']}", "إيراد الطيران")
+    calc(ws4, f"{col}{RROW['flight']}", f"={col}{H_ROW}*{col}{RROW['price']}", "#,##0")
+    label(ws4, f"F{RROW['flight']}", "$", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['uav']}", "إيراد المسيّرات")
+    calc(ws4, f"{col}{RROW['uav']}", f"={col}{UAVR_ROW}", "#,##0")
+    label(ws4, f"F{RROW['uav']}", "خط مستقل — من صفوف الإدخال", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['rev']}", "إجمالي الإيراد", bold=True)
+    calc(ws4, f"{col}{RROW['rev']}", f"={col}{RROW['flight']}+{col}{RROW['uav']}", "#,##0", bold=True)
+    label(ws4, f"F{RROW['rev']}", "$", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['var']}", "التكاليف المتغيرة")
+    calc(ws4, f"{col}{RROW['var']}", f"={col}{H_ROW}*{VAR_H}", "#,##0")
+    label(ws4, f"F{RROW['var']}", "$", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['uavc']}", "تكلفة المسيّرات")
+    calc(ws4, f"{col}{RROW['uavc']}", f"={col}{UAVC_ROW}", "#,##0")
+    label(ws4, f"F{RROW['uavc']}", "خط مستقل — من صفوف الإدخال", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['cost']}", "إجمالي التكلفة", bold=True)
+    calc(ws4, f"{col}{RROW['cost']}",
+         f"={col}{F_ROW}+{col}{RROW['var']}+{col}{RROW['uavc']}", "#,##0", bold=True)
+    label(ws4, f"F{RROW['cost']}", "$", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['ebitda']}", "الهامش التشغيلي (EBITDA)", bold=True)
+    calc(ws4, f"{col}{RROW['ebitda']}",
+         f"={col}{RROW['rev']}-{col}{RROW['cost']}", "#,##0", bold=True)
+    label(ws4, f"F{RROW['ebitda']}", "$", color=GREY, size=9)
+
+    label(ws4, f"B{RROW['margin']}", "نسبة الهامش", bold=True)
+    calc(ws4, f"{col}{RROW['margin']}",
+         f"=IFERROR({col}{RROW['ebitda']}/{col}{RROW['rev']},0)", "0%", bold=True)
+    label(ws4, f"F{RROW['margin']}", "%", color=GREY, size=9)
+
+label(ws4, f"B{RROW['cum']}", "التدفق النقدي التراكمي", bold=True)
+calc(ws4, f"C{RROW['cum']}", f"=-{CAPEX_TOTAL}+C{RROW['ebitda']}", "#,##0", bold=True)
+calc(ws4, f"D{RROW['cum']}", f"=C{RROW['cum']}+D{RROW['ebitda']}", "#,##0", bold=True)
+calc(ws4, f"E{RROW['cum']}", f"=D{RROW['cum']}+E{RROW['ebitda']}", "#,##0", bold=True)
+label(ws4, f"F{RROW['cum']}", "يبدأ برأس المال بالسالب", color=GREY, size=9)
+
+ws4.conditional_formatting.add(
+    f"C{RROW['cum']}:E{RROW['cum']}",
+    CellIsRule(operator="lessThan", formula=["0"],
+               fill=PatternFill("solid", fgColor="F8D7CE")))
+ws4.conditional_formatting.add(
+    f"C{RROW['margin']}:E{RROW['margin']}",
+    CellIsRule(operator="lessThan", formula=["0"],
+               fill=PatternFill("solid", fgColor="F8D7CE")))
+
+# ---- التحقق: مسار السنة = نموذج model.py
+r = RROW['cum'] + 2
+label(ws4, f"B{r}", "تحقّق آلي: هذه الأرقام يجب أن تطابق النموذج", bold=True, color=GREEN, size=10)
+r += 1
+head(ws4, r, ["B", "C", "D", "E"], ["المؤشر", "قيمة الورقة", "قيمة النموذج", "الفرق"])
+r += 1
+for idx, (name, u) in enumerate(M.YEARS):
+    col = ("C", "D", "E")[idx]
+    label(ws4, f"B{r}", f"EBITDA {name}")
+    calc(ws4, f"C{r}", f"={col}{RROW['ebitda']}", "#,##0")
+    inp(ws4, f"D{r}", round(u.ebitda), "#,##0")
+    calc(ws4, f"E{r}", f"=C{r}-D{r}", "#,##0")
     r += 1
 
 note(ws4, f"B{r+1}",
-     "ملاحظة: أرقام المسار الثلاثي مُدخلة يدويًا من نموذج model.py وليست معادلات حيّة — "
-     "لأن تغيير الأسطول يغيّر هيكل التكاليف نفسه. استخدم صفحة الحساسية لمحاكاة أصل واحد.")
+     "إن ظهر فرق غير صفري أعلاه، فهذا يعني أن أحد صفوف الإدخال (الساعات أو التكاليف الثابتة) "
+     "قد عُدّل يدويًا؛ أعد القيمة الأصلية ليعود المسار مطابقًا للمستند.")
 
 ch2 = LineChart()
-ch2.title = "الإيراد مقابل التكلفة"
+ch2.title = "الإيراد مقابل التكلفة — ثلاث سنوات"
 ch2.y_axis.title = "$"
-ch2.add_data(Reference(ws4, min_col=3, max_col=5, min_row=Y_START + 3, max_row=Y_START + 4))
-ch2.set_categories(Reference(ws4, min_col=3, max_col=5, min_row=Y_START - 1))
-ch2.height, ch2.width = 7, 15
+ch2.add_data(Reference(ws4, min_col=3, max_col=5,
+                       min_row=RROW['rev'], max_row=RROW['rev']), titles_from_data=False)
+ch2.add_data(Reference(ws4, min_col=3, max_col=5,
+                       min_row=RROW['cost'], max_row=RROW['cost']), titles_from_data=False)
+ch2.height, ch2.width = 7.5, 16
 ws4.add_chart(ch2, f"B{r + 3}")
 
 # =====================================================================
-# 5) كيف تستخدم
+# 5) التدفق النقدي — متى يعود رأس المال؟ (36 شهرًا، مع سيناريو إقلاع)
+# =====================================================================
+ws6 = sheet("التدفق النقدي")
+widths(ws6, {"A": 3, "B": 10, "C": 14, "D": 16, "E": 16, "F": 16, "G": 18, "H": 12})
+
+title(ws6, "B2", "التدفق النقدي الشهري — متى يُستَرد رأس مال المرحلة الأولى؟")
+ws6.merge_cells("B2:H2")
+ws6.row_dimensions[2].height = 26
+note(ws6, "B3", "يبدأ التراكم بسالب رأس المال (من صفحة «الافتراضات»)، ثم يُضاف إليه EBITDA كل شهر. "
+                "الشهور الأولى على نسبة إقلاع أقل من الطاقة الكاملة.")
+ws6.row_dimensions[3].height = 15
+
+# --- صف مفتاحي: رأس المال والاسترداد
+r = 5
+label(ws6, f"B{r}", "رأس المال المدفوع مقدّمًا", bold=True)
+calc(ws6, f"C{r}", f"={CAPEX_TOTAL}", "#,##0", bold=True)
+r += 1
+label(ws6, f"B{r}", "شهر الاسترداد", bold=True, color=GREEN)
+calc(ws6, f"C{r}",
+     f'=IFERROR(MATCH(TRUE,G6:G41>=0,0),"لم يُسترد")', "#,##0", bold=True)
+calc(ws6, f"D{r}", f'=IFERROR("الشهر "&C{r},"خارج الأفق")', "General", bold=False)
+
+r += 2
+head(ws6, r, ["B", "C", "D", "E", "F", "G", "H"],
+     ["الشهر", "الساعات", "الإيراد", "التكلفة", "EBITDA", "التراكمي", "الحالة"])
+CS = r + 1
+
+# --- 36 صفًا: 3 سنوات
+for m in range(1, 37):
+    row = CS + m - 1
+    yr = (m - 1) // 12                 # 0,1,2
+    ycol = ("C", "D", "E")[yr]
+    inr = RROW['price']
+    label(ws6, f"B{row}", f"{m}", bold=False)
+    # ساعات الشهر من ورقة ثلاث سنوات، مع خفض الأشهر الأولى
+    YR = "'ثلاث سنوات'!"
+    if yr == 0:
+        calc(ws6, f"C{row}",
+             f"={YR}{ycol}${H_ROW}/12*IF({m}<={RAMP_M},{RAMP_L},1)", "#,##0")
+    else:
+        calc(ws6, f"C{row}", f"={YR}{ycol}${H_ROW}/12", "#,##0")
+    calc(ws6, f"D{row}",
+         f"=C{row}*{YR}{ycol}${RROW['price']}+{YR}{ycol}${RROW['uav']}/12", "#,##0")
+    calc(ws6, f"E{row}",
+         f"={YR}{ycol}${F_ROW}/12+{VAR_H}*C{row}+{YR}{ycol}${RROW['uavc']}/12", "#,##0")
+    calc(ws6, f"F{row}", f"=D{row}-E{row}", "#,##0", bold=True)
+    if m == 1:
+        calc(ws6, f"G{row}", f"=-{CAPEX_TOTAL}+F{row}", "#,##0", bold=True)
+    else:
+        calc(ws6, f"G{row}", f"=G{row-1}+F{row}", "#,##0", bold=True)
+    calc(ws6, f"H{row}", f'=IF(G{row}<0,"تحت رأس المال","مُسترد")', "General")
+
+CE = CS + 35
+
+ws6.conditional_formatting.add(
+    f"G{CS}:G{CE}",
+    CellIsRule(operator="lessThan", formula=["0"],
+               fill=PatternFill("solid", fgColor="F8D7CE")))
+ws6.conditional_formatting.add(
+    f"G{CS}:G{CE}",
+    CellIsRule(operator="greaterThanOrEqual", formula=["0"],
+               fill=PatternFill("solid", fgColor="CFE9D5")))
+
+note(ws6, f"B{CE+2}",
+     "الاسترداد محسوب على EBITDA التشغيلي قبل رأس المال العامل والضرائب والاستهلاك. "
+     "لتجربة سيناريو أسوأ: قلّل الساعات في «ثلاث سنوات» أو ارفع التكاليف الثابتة، فيتأخر شهر الاسترداد تلقائيًا.")
+ws6.row_dimensions[CE + 2].height = 30
+
+ws6.freeze_panes = f"B{CS}"
+
+# =====================================================================
+# 6) كيف تستخدم
 # =====================================================================
 ws5 = sheet("كيف تستخدم")
 widths(ws5, {"A": 3, "B": 100})
@@ -464,9 +667,12 @@ tips = [
      "الأخضر = هامش جيد، الأحمر = خسارة أو هامش ضعيف."),
     ("٤. الأرقام الافتراضية مطابقة للمستند",
      "كل قيمة تبدأ منها هي نفس القيمة في ملف PDF. إن غيّرتها، يتغيّر النموذج لا المستند."),
+    ("٤ب. صفحة «التدفق النقدي» تجيب على سؤال المستثمر الأول",
+     "تبدأ برأس المال بالسالب وتضيف EBITDA كل شهر. خلية «شهر الاسترداد» تتحدّث تلقائيًا "
+     "إذا غيّرت أي افتراض. في الأساس الحالي: الاسترداد في الشهر 18."),
     ("٥. ما لا يفعله هذا الملف",
-     "لا يحسب رأس المال العامل، ولا تكاليف التأسيس والتراخيص، ولا استهلاك الأصول. "
-     "هذه تُضاف عند إعداد الموازنة التفصيلية."),
+     "لا يحسب رأس المال العامل ولا الضرائب ولا الاستهلاك. "
+     "تكاليف التأسيس والتراخيص مشمولة في رأس المال، لكن التمويل والفوائد ليست ضمن النموذج."),
     ("٦. الأرقام استرشادية", "الأسعار والتكاليف تقديرات سوقية لم تصدّقها عروض ملزمة من مزوّدين."),
 ]
 r = 4
