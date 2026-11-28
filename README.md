@@ -9,6 +9,7 @@
 |---|---|
 | `Sudan-Air-Support-Proposal-v2-AR.pdf` | **الإرسال والطباعة** — 17 صفحة، تنسيق ثابت |
 | `Sudan-Air-Support-Proposal-v2-AR.docx` | **التعديل** — Word، RTL كامل، 31 جدولًا |
+| `Sudan-Air-Support-Financial-Model-v2.xlsx` | **التفاعل** — 5 صفحات، 154 معادلة حيّة |
 | `fonts/` | خطوط Cairo الثلاثة |
 
 ## النموذج المالي
@@ -35,6 +36,7 @@ python3 proposal/model.py      # يطبع كل الحسابات والتحققا
 | `proposal/model.py` | النموذج المالي (مصدر الحقيقة) |
 | `proposal/build.py` | مولّد الـPDF (fpdf2 + HarfBuzz) |
 | `proposal/build_docx.py` | مولّد الـWord |
+| `proposal/build_xlsx.py` | مولّد نموذج Excel التفاعلي |
 | `proposal/content.json` | المحتوى المسجّل من build.py |
 | `proposal/fonts/` | خطوط Cairo الثابتة |
 
@@ -50,7 +52,8 @@ python proposal/build_docx.py   # DOCX من نفس المحتوى
 ## التحقق من الاتساق
 
 ```bash
-python3 proposal/verify.py      # يقارن كل رقم في الـPDF بالنموذج
+python3 proposal/verify.py       # يقارن كل رقم في المستند بالنموذج
+python3 proposal/check_xlsx.py   # يحل معادلات Excel ويقارنها بالنموذج
 ```
 
 ## ما يميّز هذه النسخة

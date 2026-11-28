@@ -107,6 +107,17 @@ else:
     print("  ✗ PDF مفقود")
     fail += 1
 
+XLSX = os.path.join(ROOT, "Sudan-Air-Support-Financial-Model-v2.xlsx")
+if os.path.exists(XLSX):
+    from openpyxl import load_workbook
+    xb = load_workbook(XLSX)
+    nform = sum(1 for ws in xb.worksheets for row in ws.iter_rows() for c in row
+                if isinstance(c.value, str) and c.value.startswith('='))
+    print(f"  ✓ XLSX · {len(xb.worksheets)} صفحات · {nform} معادلة حيّة")
+else:
+    print("  ✗ XLSX مفقود")
+    fail += 1
+
 if os.path.exists(DOCX):
     from docx import Document
     dd = Document(DOCX)
