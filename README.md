@@ -3,28 +3,41 @@
 مستند عربي (RTL) جاهز للتقديم إلى مجلس إدارة شركة طيران سودانية،
 يغطي الإسناد الجوي لقطاعي المعادن والطاقة والنفط.
 
-## الملف الجاهز
+## الملفات الجاهزة للتحميل
 
-`Sudan-Air-Support-Proposal-v2-AR.pdf` — 17 صفحة، A4، هوية بصرية خضراء/رملية.
+| الملف | الاستخدام |
+|---|---|
+| `Sudan-Air-Support-Proposal-v2-AR.pdf` | **الإرسال والطباعة** — تنسيق ثابت لا يتغيّر على أي جهاز |
+| `Sudan-Air-Support-Proposal-v2-AR.docx` | **التعديل** — Word، كامل الاتجاه من اليمين لليسار |
+| `fonts/` | خطوط Cairo الثلاثة (Regular / Bold / Black) لتنصيبها قبل فتح ملف Word |
+
+> ملاحظة: ملف Word يستخدم خط **Cairo**. إن لم يكن مثبّتًا على الجهاز سيعرض Word بديلًا عربيًا
+> تلقائيًا (غالبًا Times New Roman)، والتنسيق يبقى سليمًا. لأفضل نتيجة: ثبّت الخطوط الثلاثة
+> من مجلد `fonts/` (نقر مزدوج على كل ملف ← Install).
 
 ## البنية
 
 | المسار | الوصف |
 |---|---|
-| `Sudan-Air-Support-Proposal-v2-AR.pdf` | المستند النهائي |
+| `Sudan-Air-Support-Proposal-v2-AR.pdf` | المستند النهائي (17 صفحة) |
+| `Sudan-Air-Support-Proposal-v2-AR.docx` | نسخة Word قابلة للتعديل |
 | `proposal/build.py` | مولّد الـPDF (fpdf2 + HarfBuzz لتشكيل العربية) |
-| `proposal/fonts/` | خطوط Cairo الثابتة (Regular/Bold/Black) |
+| `proposal/build_docx.py` | مولّد الـWord من نفس المحتوى |
+| `proposal/content.json` | مصدر المحتوى الموحّد (يُنتجه build.py) |
+| `proposal/fonts/` | خطوط Cairo الثابتة |
 | `assets/` | صورة الغلاف ومعالجتها |
 
 ## إعادة التوليد
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install fpdf2 pymupdf pillow
-python proposal/build.py
+pip install fpdf2 pymupdf pillow python-docx
+python proposal/build.py        # PDF + content.json (تمريرتان تلقائيًا)
+python proposal/build_docx.py   # DOCX من content.json
 ```
 
-البناء يعمل بتمريرتين تلقائيًا حتى تُثبَّت أرقام صفحات المحتويات.
+المحتوى مكتوب مرة واحدة فقط في `build.py`؛ نسخة Word تُبنى من `content.json`،
+لذلك يبقى الملفان متطابقين نصيًا دائمًا.
 
 ## ما يميّز هذه النسخة عن الأصلية
 

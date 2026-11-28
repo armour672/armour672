@@ -41,6 +41,13 @@ if os.path.exists(PAGEMAP_FILE):
         PAGEMAP = json.load(_f)
 NEW_PAGEMAP = {}
 
+# ---------------------------------------------------------------- recorder
+BLOCKS = []          # ordered content log, mirrored into the DOCX build
+
+
+def rec(kind, **kw):
+    BLOCKS.append(dict(kind=kind, **kw))
+
 
 def ar(t, wide=True):
     """
@@ -77,8 +84,14 @@ class Doc(FPDF):
             self.add_font(name, style, os.path.join(FONTS, f))
         self.cover_mode = False
         self.cover_pages = set()
+        self._mute = False
         self.section_label = ""
         self.sec_no = 0
+
+    def add_page(self, *a, **kw):
+        if self.page > 0:
+            rec("pagebreak")
+        return super().add_page(*a, **kw)
 
     # ---------- chrome ----------
     def header(self):
@@ -118,6 +131,10 @@ class Doc(FPDF):
           align="R", w=None, x=None):
         if before:
             self.ln(before)
+        if font != "CairoK" and not getattr(self, "_mute", False):
+            rec("p", text=txt, size=size, bold=(font == "CairoB"),
+                color=("grey" if color == GREY else "green" if color == GREEN_DEEP else "ink"),
+                align=align)
         self.set_font(font, size=size)
         self.set_text_color(*color)
         ww = w if w is not None else CW
@@ -133,6 +150,7 @@ class Doc(FPDF):
                w=w, x=x)
 
     def bullets(self, items, size=10.2, lh=6.3, gap=1.3, color=INK):
+        rec("bullets", items=list(items))
         for it in items:
             y0 = self.get_y()
             self.set_fill_color(*GOLD)
@@ -150,6 +168,7 @@ class Doc(FPDF):
         y = self.get_y()
         self.sec_no = number if number is not None else self.sec_no + 1
         NEW_PAGEMAP[str(self.sec_no)] = self.page_no()
+        rec("section", num=f"{self.sec_no:02d}", title=title)
         self.set_fill_color(*GREEN_DEEP)
         self.rect(M, y, CW, 17.5, style="F")
         self.set_fill_color(*GOLD)
@@ -170,7 +189,10 @@ class Doc(FPDF):
             self.txt(kicker, size=9.2, color=GREY, font="Cairo", lh=5.6, after=2.6)
 
     def sub(self, txt, size=11.6, color=GREEN_DEEP, before=3.0, after=1.6):
+        rec("h2", text=txt)
+        self._mute = True
         self.txt(txt, size=size, color=color, font="CairoB", lh=7.0, before=before, after=after)
+        self._mute = False
 
     def rule(self, after=3.2, color=GREY_LINE, width=0.3):
         self.set_draw_color(*color)
@@ -180,6 +202,7 @@ class Doc(FPDF):
         self.ln(after)
 
     def callout(self, title, body, fill=GREEN_SOFT, bar=GOLD, title_color=GREEN_DEEP):
+        rec("callout", title=title, body=body)
         pad = 4.6
         self.set_font("Cairo", size=9.4)
         bh = 0
@@ -213,6 +236,7 @@ class Doc(FPDF):
         self.set_y(y + total + 4.2)
 
     def kpi_row(self, cards, gap=3.2, height=28.0):
+        rec("kpis", cards=[list(c) for c in cards])
         n = len(cards)
         w = (CW - gap * (n - 1)) / n
         y = self.get_y()
@@ -247,6 +271,8 @@ class Doc(FPDF):
               head_h=8.4, zebra=True, center_cols=(), bold_first=False,
               row_fill=None):
         assert abs(sum(widths) - CW) < 0.6, (sum(widths), CW)
+        rec("table", headers=list(headers), rows=[[str(c) for c in r] for r in rows],
+            center=list(center_cols), bold_first=bold_first, widths=list(widths))
         x_right = XR
 
         def draw_head():
@@ -317,6 +343,10 @@ def _body_needed(space_needed):
         d.add_page()
 
 
+def pagebreak():
+    rec("pagebreak")
+
+
 def part(txt, size=8.0, kicker=""):
     """Sub-document divider (used for annexes) — not a numbered section."""
     if d.get_y() > 40:
@@ -344,6 +374,13 @@ d.cover_mode = True
 d.set_auto_page_break(False)
 d.add_page()
 d.cover_pages.add(d.page_no())
+rec("cover",
+    org="شركة الطيّان  ·  قسم التخطيط والتطوير",
+    kicker="مقترح شراكة استراتيجية وتشغيلية",
+    title="الإسناد الجوي لقطاعي المعادن والطاقة والنفط في السودان",
+    tagline="منظومة إسناد واحدة تخدم الأصول الممتدة خارج شبكة الطرق المعبّدة.",
+    meta=[("النسخة", "2.0 — للمناقشة"), ("التاريخ", "نوفمبر 2026"),
+          ("الحالة", "استثمارية · داخلية"), ("مُقدَّم إلى", "مجلس الإدارة")])
 d.image(os.path.join(ASSETS, "cover_bg.jpg"), x=0, y=0, w=PW, h=PH)
 
 d.set_draw_color(*GOLD)
@@ -418,6 +455,7 @@ d.set_auto_page_break(True, margin=19)
 d.section_label = "بيانات المستند"
 d.add_page()
 d.set_y(21)
+rec("h1", text="بيانات المستند والمحتويات")
 d.txt("بيانات المستند والمحتويات", size=19, color=GREEN_DEEP, font="CairoK", lh=10, after=1.0)
 d.rule(after=4.0)
 
@@ -463,6 +501,10 @@ toc = [
     ("12", "المطلوب من الإدارة", PAGEMAP.get("12", "")),
     ("", "الملاحق", PAGEMAP.get("annex", "")),
 ]
+rec("toc", title="محتويات الوثيقة",
+    items=[(n, t, (str(PAGEMAP.get(str(int(n)), "")) if n else str(PAGEMAP.get("annex", ""))))
+           for n, t, _ in toc])
+
 y = d.get_y()
 cw2 = CW / 2 - 4
 for i, (no, title, pg) in enumerate(toc):
@@ -1247,6 +1289,7 @@ d.set_auto_page_break(False)
 d.section_label = "الملاحق"
 d.set_y(21)
 NEW_PAGEMAP["annex"] = d.page_no()
+rec("h1", text="الملاحق")
 d.sub("الملحق أ — المستندات التي يجب إرفاقها قبل العرض على أي عميل", before=0.6, after=1.2)
 d.table(
     ["المستند", "الحالة", "الملاحظة"],
@@ -1292,6 +1335,10 @@ d.multi_cell(CW, 5.2, "نوفمبر 2026 · النسخة 2.0 · سري", align="
 
 with open(PAGEMAP_FILE, "w") as _f:
     json.dump(NEW_PAGEMAP, _f)
+
+BLOCKS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "content.json")
+with open(BLOCKS_FILE, "w", encoding="utf-8") as _f:
+    json.dump(BLOCKS, _f, ensure_ascii=False, indent=1)
 
 out = os.path.join(ROOT, "Sudan-Air-Support-Proposal-v2-AR.pdf")
 if os.environ.get("PASS2") != "1" and NEW_PAGEMAP != PAGEMAP:

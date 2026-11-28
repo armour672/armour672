@@ -5,3 +5,6 @@ __pycache__/
 
 # build by-products
 proposal/pagemap.json
+
+# generated content cache
+proposal/content.json
