@@ -85,22 +85,22 @@ def styles():
     S["h3"] = ParagraphStyle("h3", fontName="Cairo-Bold", fontSize=11, leading=17,
                              alignment=TA_RIGHT, textColor=STEEL,
                              spaceBefore=8, spaceAfter=4)
-    S["body"] = ParagraphStyle("body", fontName="Cairo", fontSize=10, leading=17.5,
+    S["body"] = ParagraphStyle("body", fontName="Cairo", fontSize=10.5, leading=18.5,
                                alignment=TA_JUSTIFY, textColor=colors.HexColor("#22303C"),
                                spaceAfter=6)
     S["bullet"] = ParagraphStyle("bullet", parent=S["body"], rightIndent=12,
                                  bulletIndent=2, spaceAfter=3)
-    S["note"] = ParagraphStyle("note", fontName="Cairo", fontSize=9, leading=15,
+    S["note"] = ParagraphStyle("note", fontName="Cairo", fontSize=9.5, leading=16,
                                alignment=TA_JUSTIFY, textColor=MIDGRAY, spaceAfter=6)
     S["callout_t"] = ParagraphStyle("callout_t", fontName="Cairo-Bold", fontSize=10.5,
                                     leading=17, alignment=TA_RIGHT, textColor=NAVY_DARK)
-    S["callout_b"] = ParagraphStyle("callout_b", fontName="Cairo", fontSize=9.5,
-                                    leading=16, alignment=TA_JUSTIFY,
+    S["callout_b"] = ParagraphStyle("callout_b", fontName="Cairo", fontSize=10,
+                                    leading=16.5, alignment=TA_JUSTIFY,
                                     textColor=colors.HexColor("#22303C"))
     # table cell styles
-    S["th"] = ParagraphStyle("th", fontName="Cairo-Bold", fontSize=9, leading=13.5,
+    S["th"] = ParagraphStyle("th", fontName="Cairo-Bold", fontSize=9.5, leading=14.5,
                              alignment=TA_CENTER, textColor=colors.white)
-    S["td"] = ParagraphStyle("td", fontName="Cairo", fontSize=9, leading=14,
+    S["td"] = ParagraphStyle("td", fontName="Cairo", fontSize=9.5, leading=15,
                              alignment=TA_RIGHT, textColor=colors.HexColor("#22303C"))
     S["td_c"] = ParagraphStyle("td_c", parent=S["td"], alignment=TA_CENTER)
     S["td_b"] = ParagraphStyle("td_b", parent=S["td"], fontName="Cairo-Bold")
